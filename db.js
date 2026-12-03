@@ -1,7 +1,8 @@
 // Customer-facing catalog. Prices are intentionally not mapped into products.
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao/pub?gid=1967485424&single=true&output=csv";
-const PRODUCT_CACHE_KEY = "bestProducts1FastCatalogProductsV1";
-const PRODUCT_TIME_KEY = "bestProducts1FastCatalogTimeV1";
+const ELECTRONICS_SHEET_URL = SHEET_URL.replace('gid=1967485424','gid=612031028');
+const PRODUCT_CACHE_KEY = "bestProducts1FastCatalogProductsV2_UnifiedFeeds";
+const PRODUCT_TIME_KEY = "bestProducts1FastCatalogTimeV2_UnifiedFeeds";
 const CART_STORAGE_KEY = "bestProducts1FastCatalogCartV1";
 const CACHE_DURATION = 5 * 60 * 1000;
 const MIN_STOCK = 19;
@@ -41,7 +42,7 @@ function parseCsvRows(csvText) {
   return rows;
 }
 
-function parseCSV(csvText) {
+function parseCSV(csvText, electronics = false) {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
   const headers = rows.shift().map((header) => header.toLowerCase());
@@ -50,7 +51,7 @@ function parseCSV(csvText) {
     const id = String(record.sku || "").trim().toUpperCase();
     const warehouse = id.match(/^(IL|TX)-/);
     const stock = Number(record.stock);
-    if (!warehouse || !record.name || !Number.isFinite(stock) || stock < MIN_STOCK || !(Number(record.price) > 0)) return null;
+    if (!warehouse || !record.name || !Number.isFinite(stock) || stock < MIN_STOCK || !(Number(electronics ? record.price_perfume_list : record.price) > 0)) return null;
     return {
       id,
       name: record.name,
@@ -119,9 +120,24 @@ async function initProductData() {
     return;
   }
   try {
-    const response = await fetch(`${SHEET_URL}&_=${Date.now()}`, { cache: "no-store" });
-    if (!response.ok) throw new Error(`Product sheet returned ${response.status}`);
-    const products = parseCSV(await response.text());
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    let feeds;
+    try {
+      feeds = await Promise.all([SHEET_URL, ELECTRONICS_SHEET_URL].map(async (url, index) => {
+        const response = await fetch(`${url}&_=${Date.now()}`, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error(`Product sheet returned ${response.status}`);
+        const csv = await response.text(), rows = parseCsvRows(csv);
+        const headers = (rows[0] || []).map(h => h.toLowerCase());
+        const required = index ? ['sku','brand','name','price_catalog','price_perfume_list','stock','image_url','sku2'] : ['sku','name','price','stock'];
+        if (!required.every(h => headers.includes(h))) throw new Error("Incomplete product sheet headers");
+        const products = parseCSV(csv, Boolean(index));
+        if (index && products.some(p => !/^[A-Z]+-EL-/.test(p.id))) throw new Error("Unexpected electronics row");
+        return index ? products : products.filter(p => !/^[A-Z]+-EL-/.test(p.id));
+      }));
+    } finally { controller.abort(); clearTimeout(timer); }
+    const products = feeds.flat();
+    if (new Set(products.map(p => p.id)).size !== products.length) throw new Error("Duplicate product SKUs");
     if (!products.length) throw new Error("Product sheet contains no available products");
     window.perfumeDB = products;
     localStorage.setItem(PRODUCT_CACHE_KEY, JSON.stringify(products));

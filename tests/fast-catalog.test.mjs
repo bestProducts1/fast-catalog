@@ -8,7 +8,7 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf
 function loadDatabase() {
   const data = new Map();
   const sandbox = {
-    window: {},
+    window: {}, console: {error(){}}, AbortController, setTimeout, clearTimeout,
     document: { addEventListener() {} },
     localStorage: {
       getItem: (key) => data.get(key) ?? null,
@@ -100,4 +100,12 @@ test("copy list groups warehouses and uses syntax accepted by the SKU paste pars
   assert.doesNotMatch(text, /\$|New Order|\s[xX×]\s*\d+/);
   const recognized = text.split(/[+\n,\r]/).map((line) => line.trim().match(/^(IL|TX)-[A-Z0-9-]+\*\d+$/)?.[0]).filter(Boolean);
   assert.deepEqual(recognized, ["IL-B001*2", "IL-B016*1", "TX-A002*3"]);
+});
+
+
+test('shared electronics feed keeps common stock and never exposes either selling price or supplier codes',async()=>{
+ const {sandbox:s,data}=loadDatabase(),urls=[];
+ s.fetch=async url=>{urls.push(url);return {ok:true,text:async()=>url.includes('gid=612031028')?'sku,brand,name,price_catalog,price_perfume_list,stock,image_url,sku2\nTX-EL-C6-BLACK,JBL,Charge 6,59,69,19,photo.webp,C6 black\nTX-EL-AP3,Apple,AirPods 3,45,55,0,ap.webp,Ap3':'sku,name,price,stock\nIL-B001,Perfume,52,19\nTX-EL-C6-BLACK,Old device,999,999'};};
+ await s.initProductData();const rows=JSON.parse(JSON.stringify(s.window.perfumeDB));assert.equal(urls.length,2);assert.deepEqual(rows.map(p=>p.id),['IL-B001','TX-EL-C6-BLACK']);assert.equal(rows[1].stock,19);assert.equal(rows[1].name,'Charge 6');assert.ok(rows.every(p=>!('price' in p)&&!('price_catalog' in p)&&!('price_perfume_list' in p)&&!('sku2' in p)));
+ const cache=data.get('bestProducts1FastCatalogProductsV2_UnifiedFeeds');data.set('bestProducts1FastCatalogTimeV2_UnifiedFeeds','1');s.fetch=async()=>({ok:false,status:503});await s.initProductData();assert.equal(data.get('bestProducts1FastCatalogProductsV2_UnifiedFeeds'),cache);assert.equal(s.window.perfumeDB[1].name,'Charge 6');
 });
