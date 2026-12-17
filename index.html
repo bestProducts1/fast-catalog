@@ -285,7 +285,7 @@
       </div>
     </div>
 
-    <script src="db.js?v=20261214-bags"></script>
+    <script src="db.js?v=20261217-bags3"></script>
     <script>
       const FEATURED_BRANDS = ["Creed","Dior","Chanel","Tom Ford","Yves Saint Laurent","Louis Vuitton","Gucci","Carolina Herrera","Valentino","Maison Francis Kurkdjian","Parfums de Marly","Jean Paul Gaultier","Xerjoff","Bond No. 9","Initio","Paco Rabanne","Giorgio Armani","Burberry","Versace"];
       let cartItems = []; let currentPage = 1; const itemsPerPage = 20; let currentGridData = []; let viewMode = "home"; let currentModalProductId = null;
@@ -316,15 +316,15 @@
         const products = window.perfumeDB || [];
         container.replaceChildren();
         if (!products.length) { const empty = document.createElement("p"); empty.className = "warehouse-empty"; empty.textContent = "Loading warehouse brands..."; container.appendChild(empty); return; }
-        const warehouses = ["IL", "TX"].filter((code) => products.some((product) => product.warehouse === code));
+        const warehouses = ["IL", "TX", "BAG"].filter((code) => products.some((product) => product.warehouse === code));
         if (!warehouses.includes(activeWarehouseCode)) activeWarehouseCode = warehouses[0] || "";
         const tabs = document.createElement("div"); tabs.className = "warehouse-tabs";
         warehouses.forEach((code) => {
           const count = products.filter((product) => product.warehouse === code).length;
           const toggle = document.createElement("button"); toggle.type = "button";
           toggle.className = `warehouse-toggle${expandedWarehouseCode === code ? " active" : ""}`;
-          toggle.innerHTML = `<span class="warehouse-toggle-label">${code} Warehouse</span><span class="warehouse-count">${count} items</span>`;
-          toggle.setAttribute("aria-label", `${code} Warehouse, ${count} products`);
+          toggle.innerHTML = `<span class="warehouse-toggle-label">${code==="BAG"?"Bags":code+" Warehouse"}</span><span class="warehouse-count">${count} items</span>`;
+          toggle.setAttribute("aria-label", `${code==="BAG"?"Bags":code+" Warehouse"}, ${count} products`);
           toggle.setAttribute("aria-expanded", String(expandedWarehouseCode === code));
           toggle.onclick = () => {
             expandedWarehouseCode = expandedWarehouseCode === code ? "" : code;
@@ -419,7 +419,7 @@
         let importedCount = 0;
         const notFound = [];
         text.split(/[+\n,\r]/).forEach((part) => {
-          const match = part.trim().match(/^((?:IL|TX)-[A-Z0-9-]+)\s*(?:\*|[xX×])\s*(\d+)$/i);
+          const match = part.trim().match(/^((?:IL|TX|BAG)-[A-Z0-9-]+)\s*(?:\*|[xX×])\s*(\d+)$/i);
           if (!match) return;
           const sku = match[1].toUpperCase();
           const product = db.find((item) => item.id === sku);
@@ -443,7 +443,7 @@
         const globalSearch = document.getElementById("global-search-input");
         globalSearch.addEventListener("change", (e) => {
           const val = e.target.value.trim(); if (!val) return;
-          if (/\b(?:IL|TX)-[A-Z0-9-]+\s*(?:\*|[xX×])\s*\d+/i.test(val)) {
+          if (/\b(?:IL|TX|BAG)-[A-Z0-9-]+\s*(?:\*|[xX×])\s*\d+/i.test(val)) {
             handleOrderPaste(val);
           } else { switchToGrid("Search:" + val); }
         });
@@ -453,16 +453,16 @@
       function switchToGrid(criteria) {
         viewMode = "grid"; document.getElementById("home-view").style.display = "none"; document.getElementById("grid-view").style.display = "block"; window.scrollTo({ top: 0, behavior: "smooth" });
         const db = window.perfumeDB || []; let filtered = []; let title = "";
-        if (criteria.startsWith("WarehouseBrand:")) { const [, code, ...brandParts] = criteria.split(":"); const brand = decodeURIComponent(brandParts.join(":")); filtered = db.filter((p) => p.warehouse === code && p.brand.toLocaleLowerCase() === brand.toLocaleLowerCase()); title = `${code} Warehouse · ${brand}`; }
+        if (criteria.startsWith("WarehouseBrand:")) { const [, code, ...brandParts] = criteria.split(":"); const brand = decodeURIComponent(brandParts.join(":")); filtered = db.filter((p) => p.warehouse === code && p.brand.toLocaleLowerCase() === brand.toLocaleLowerCase()); title = `${code==="BAG"?"Bags":code+" Warehouse"} · ${brand}`; }
         else if (criteria.startsWith("WarehouseOther:")) {
           const code = criteria.split(":")[1];
           const warehouseProducts = db.filter((p) => p.warehouse === code);
           const displayedBrands = new Set(FEATURED_BRANDS.filter((brand) => warehouseProducts.filter((p) => p.brand.toLocaleLowerCase() === brand.toLocaleLowerCase()).length >= 3).map((brand) => brand.toLocaleLowerCase()));
           filtered = warehouseProducts.filter((p) => !displayedBrands.has(p.brand.toLocaleLowerCase()));
-          title = `${code} Warehouse · Other Brands`;
+          title = `${code==="BAG"?"Bags":code+" Warehouse"} · Other Brands`;
         }
-        else if (criteria.startsWith("WarehouseSet:")) { const code = criteria.split(":")[1]; filtered = db.filter((p) => p.warehouse === code && (/\b(set|gift box)\b/i.test(p.name) || /30ml\s*x\s*4/i.test(p.ml))); title = `${code} Warehouse · Gift Sets`; }
-        else if (criteria.startsWith("Warehouse:")) { const code = criteria.split(":")[1]; filtered = db.filter((p) => p.warehouse === code); title = `${code} Warehouse Products`; }
+        else if (criteria.startsWith("WarehouseSet:")) { const code = criteria.split(":")[1]; filtered = db.filter((p) => p.warehouse === code && (/\b(set|gift box)\b/i.test(p.name) || /30ml\s*x\s*4/i.test(p.ml))); title = `${code==="BAG"?"Bags":code+" Warehouse"} · Gift Sets`; }
+        else if (criteria.startsWith("Warehouse:")) { const code = criteria.split(":")[1]; filtered = db.filter((p) => p.warehouse === code); title = `${code==="BAG"?"Bags":code+" Warehouse"} Products`; }
         else if (criteria === "All") { filtered = db; title = "All Products"; }
         else if (criteria === "BestSellers") { filtered = db.filter((p) => Number(p.top) > 0).sort((a, b) => Number(b.top) - Number(a.top)); title = "Hot Selling"; }
         else if (criteria === "New") { filtered = db.filter((p) => Number(p.new) > 0).sort((a, b) => Number(b.new) - Number(a.new)); title = "New Arrivals"; }
@@ -496,7 +496,7 @@
         const product = window.perfumeDB.find((p) => p.id === id); if (!product) return;
         let existing = cartItems.find((c) => c.name === id);
         if (delta > 0 && getCartQty(id) >= product.stock) {
-          showToast(`Only ${product.stock} available in ${product.warehouse} Warehouse.`);
+          showToast(product.warehouse==="BAG"?"Not enough stock.":`Only ${product.stock} available in ${product.warehouse} Warehouse.`);
           return;
         }
         if (!existing && delta > 0) {

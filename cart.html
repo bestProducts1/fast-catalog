@@ -107,7 +107,7 @@
       <button id="send-order-btn" class="action-btn btn-order">Copy List</button>
     </div>
 
-    <script src="db.js?v=20261214-bags"></script>
+    <script src="db.js?v=20261217-bags3"></script>
     <script>
       const cartItemsList = document.getElementById("cart-items-list");
       const clearCartBtn = document.getElementById("clear-cart-btn");
@@ -152,7 +152,7 @@
         let total = 0;
         (Array.isArray(cart) ? cart : []).forEach((item) => {
           const sku = String(item.name || "").trim().toUpperCase();
-          const match = sku.match(/^(IL|TX)-[A-Z0-9-]+$/);
+          const match = sku.match(/^(IL|TX|BAG)-[A-Z0-9-]+$/);
           const quantity = Math.floor(Number(item.quantity));
           if (!match || !Number.isFinite(quantity) || quantity <= 0) return;
           const warehouse = match[1];
@@ -162,11 +162,11 @@
         });
         if (!total) return "";
         const lines = ["Order Request List", "------------------"];
-        ["IL", "TX"].forEach((warehouse) => {
+        ["IL", "TX", "BAG"].forEach((warehouse) => {
           const products = groups.get(warehouse);
           if (!products?.length) return;
           const warehouseTotal = products.reduce((sum, line) => sum + Number(line.split("*")[1]), 0);
-          lines.push(`${warehouse} Warehouse | ${warehouseTotal} ${warehouseTotal === 1 ? "item" : "items"}`);
+          lines.push(`${warehouse==="BAG"?"Bags":warehouse+" Warehouse"} | ${warehouseTotal} ${warehouseTotal === 1 ? "item" : "items"}`);
           lines.push(products.join("+"));
         });
         lines.push("------------------", `Total Items: ${total}`);
@@ -208,7 +208,7 @@
           }
 
           const displayTitle = getCartDisplayTitle(item);
-          const warehouse = String(item.warehouse || String(item.name).match(/^(IL|TX)-/)?.[1] || "").toUpperCase();
+          const warehouse = String(item.warehouse || String(item.name).match(/^(IL|TX|BAG)-/)?.[1] || "").toUpperCase();
           const sizeLabel = formatCartSize(item.ml || product?.ml);
           const cannotAdd = product && quantity >= Number(product.stock);
           const li = document.createElement("li");
@@ -219,7 +219,7 @@
                     <div class="item-header">
                       <div>
                         <h3 class="item-title">${escapeHtml(displayTitle)}</h3>
-                        ${warehouse ? `<span class="warehouse-pill">${escapeHtml(warehouse)} Warehouse</span>` : ""}
+                        ${warehouse && warehouse!=="BAG" ? `<span class="warehouse-pill">${escapeHtml(warehouse)} Warehouse</span>` : ""}
                       </div>
                       <button class="remove-btn-icon" aria-label="Remove ${escapeHtml(displayTitle)}" onclick="removeItem(${index})">&times;</button>
                     </div>

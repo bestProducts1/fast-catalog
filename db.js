@@ -2,8 +2,8 @@
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFWYImNbJ0ao5z0VDk_VZwhOP1pnY2UZdFuwxtYOvKaNfEX4sInJh7uk-MlRSH9kffdZ5TjzhudLao/pub?gid=1967485424&single=true&output=csv";
 const BAGS_SHEET_URL = SHEET_URL.replace('gid=1967485424','gid=614120026');
 const ELECTRONICS_SHEET_URL = SHEET_URL.replace('gid=1967485424','gid=612031028');
-const PRODUCT_CACHE_KEY = "bestProducts1FastCatalogProductsV3_Bags";
-const PRODUCT_TIME_KEY = "bestProducts1FastCatalogTimeV3_Bags";
+const PRODUCT_CACHE_KEY = "bestProducts1FastCatalogProductsV4_Bags";
+const PRODUCT_TIME_KEY = "bestProducts1FastCatalogTimeV4_Bags";
 const CART_STORAGE_KEY = "bestProducts1FastCatalogCartV1";
 const CACHE_DURATION = 5 * 60 * 1000;
 const MIN_STOCK = 19;
@@ -43,15 +43,16 @@ function parseCsvRows(csvText) {
   return rows;
 }
 
-function parseCSV(csvText, dualPrice = false) {
+function parseCSV(csvText, dualPrice = false, bags = false) {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
   const headers = rows.shift().map((header) => header.toLowerCase());
   return rows.map((values) => {
     const record = Object.fromEntries(headers.map((header, index) => [header, values[index] || ""]));
-    const id = String(record.sku || "").trim().toUpperCase();
-    const warehouse = id.match(/^(IL|TX)-/);
-    if (/^[A-Z]+-BAG-/.test(id) && (!/^(IL|TX)-BAG-[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/.test(id) ||
+    let id = String(record.sku || "").trim().toUpperCase();
+    if (bags && !/^(?:IL-BAG|TX-BAG|BAG)-/.test(id)) id = 'BAG-' + id;
+    const warehouse = id.match(/^(IL|TX|BAG)-/);
+    if (bags && (!/^(?:(?:IL|TX)-)?BAG-[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/.test(id) ||
         !/^\d+(?:\.\d+)?$/.test(record.stock) || !/^\d+(?:\.\d+)?$/.test(record.price_perfume_list))) return null;
     const stock = Number(record.stock);
     if (!warehouse || !record.name || !Number.isFinite(stock) || stock < MIN_STOCK || !(Number(dualPrice ? record.price_perfume_list : record.price) > 0)) return null;
@@ -134,8 +135,8 @@ async function initProductData() {
         const headers = (rows[0] || []).map(h => h.toLowerCase());
         const required = index ? ['sku','brand','name','price_catalog','price_perfume_list','stock','image_url','sku2'] : ['sku','name','price','stock'];
         if (!required.every(h => headers.includes(h))) throw new Error("Incomplete product sheet headers");
-        const products = parseCSV(csv, Boolean(index));
-        if (index === 2 && products.some(p => !/^[A-Z]+-BAG-/.test(p.id))) throw new Error("Unexpected bag row");
+        const products = parseCSV(csv, Boolean(index), index === 2);
+        if (index === 2 && products.some(p => !/^(?:(?:IL|TX)-)?BAG-/.test(p.id))) throw new Error("Unexpected bag row");
         if (index === 1 && products.some(p => !/^[A-Z]+-EL-/.test(p.id))) throw new Error("Unexpected electronics row");
         return index ? products : products.filter(p => !/^[A-Z]+-(?:EL|BAG)-/.test(p.id));
       }));
